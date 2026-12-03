@@ -5,7 +5,7 @@
  *  - 그 밖의 내용(주민등록번호·주소 등)은 읽거나 저장하지 않습니다. 이름만 새 사람 추가용으로 읽습니다.
  *  - 모든 처리는 브라우저 안에서만 이루어집니다.
  *
- * 기록(record) 형태: { k:'S'|'B'|'D'|'J'|'L'|'V'|'R'|'M'|'H', s:'YYYY-MM-DD', e:'YYYY-MM-DD'|'' , x:0|1, lab? }
+ * 기록(record) 형태: { k:'S'|'B'|'D'|'J'|'L'|'V'|'R'|'M'|'P'(임용전 경력)|'H', s:'YYYY-MM-DD', e:'YYYY-MM-DD'|'' , x:0|1, lab? }
  *   S 재직(일반)  B 재직 중 부장  D 재직 중 파견  J 재직 중 전문직(장학사·교육연구사 등)
  *   L 휴직 등(총경력에서 차감)  V 학교폭력예방및기여  R 연구·시범학교(가산점)  M 군 복무(기본은 제외 x=1, 체크하면 총경력에 합산)
  *   e가 비어 있으면 ‘현재까지(기준일까지)’, x=1 이면 계산에서 제외
@@ -47,13 +47,14 @@
     if (m[2] === '경력' || m[2] === '경력사항') return 'career';
     if (m[2] === '가산점') return 'bonus';
     if (m[2] === '병역사항') return 'military';
+    if (m[2] === '임용전경력') return 'pre';
     return 'other';
   }
 
   /** pages: [{ items:[{str,x,y,w}] }] → { name, records, warnings } */
   function parsePages(pages) {
     var warnings = [], name = '', org = '', pos = '';
-    var secItems = { career: [], bonus: [] }, milLines = [];
+    var secItems = { career: [], bonus: [] }, milLines = [], preLines = [];
     var cur = 'none';
 
     pages.forEach(function (pg, pi) {
@@ -81,6 +82,7 @@
         var sec = sectionOf(line.norm, line.items.length);
         if (sec) { cur = sec; return; }
         if (cur === 'military') milLines.push(line.text);
+        if (cur === 'pre') preLines.push(line.text);
         if (cur === 'career' || cur === 'bonus') line.items.forEach(function (i) { secItems[cur].push(i); });
       });
     });
@@ -184,6 +186,20 @@
         var ms = m[1] + '-' + m[2] + '-' + m[3], me = m[4] + '-' + m[5] + '-' + m[6];
         if (ms <= me) records.push({ k: 'M', s: ms, e: me, x: 0, lab: '병역 ' + (/(현역|공익|예비역|복무)/.exec(t) || ['복무'])[0] });
       }
+    });
+
+    // 20. 임용전 경력: 한 줄에 ‘기간 근무처 근무처구분 직위(급)명 직무 공무원여부’
+    preLines.forEach(function (t) {
+      var m = /(\d{4})\.(\d{2})\.(\d{2})\s*~\s*(\d{4})\.(\d{2})\.(\d{2})\s*(.*)$/.exec(t);
+      if (!m) return;
+      var ps = m[1] + '-' + m[2] + '-' + m[3], pe = m[4] + '-' + m[5] + '-' + m[6];
+      if (ps > pe) return;
+      var rest = m[7].trim().split(/\s+/), place = rest[0] || '';
+      if (rest.some(function (w) { return /^(병역|군|군복무|현역|공익)$/.test(w); })) return;   // 병역은 ‘2. 병역사항’의 군 경력으로 따로 셈(중복 방지)
+      var gi = -1;                                               // ‘근무처구분’(국/공립학교·사립학교·공공기관 등) 다음 칸이 직위
+      for (var wi = 1; wi < rest.length; wi++) if (/^(국\/?공립|공립|국립|사립|공공|민간|기타)/.test(rest[wi]) || /\//.test(rest[wi])) { gi = wi; break; }
+      var job = (gi >= 0 ? rest[gi + 1] : rest[1]) || '';
+      records.push({ k: 'P', s: ps, e: pe, x: 0, lab: '임용전 ' + m[7].replace(/\s+/g, ' ').trim().slice(0, 50), d: place.slice(0, 30), t: job.slice(0, 20) });
     });
 
     return { name: name, org: org, pos: pos, records: records, warnings: warnings };
@@ -294,6 +310,7 @@
     return {
       total: pack(CC.subtract(CC.union(iv(kinds(['S', 'H', 'B', 'D', 'J'])), true), leaves)),
       mil: pack(CC.union(iv(records.filter(function (r) { return r.k === 'M'; })))),
+      pre: pack(CC.union(iv(kinds(['P'])), true)),
       buzang: pack(CC.subtract(CC.union(iv(kinds(['B'])), true), leaves)),
       violence: pack(CC.union(iv(kinds(['V'])))),
       research: pack(CC.union(iv(kinds(['R'])))),

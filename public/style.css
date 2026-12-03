@@ -536,6 +536,7 @@ h2 .badge { font-size: 12px; margin-left: 6px; }
 @media (max-width: 700px) { .rows tr[data-cat="m"] { border-left: 6px solid var(--cc); } }
 .sum-card.m { --c: #5a6b7d; --bg: #edf0f4; --bd: #cbd3dc; }
 @media print {
+  .ps-sum thead th.p { color: #7a5a3a; border-bottom-color: #7a5a3a; background: #f4ece2 !important; } .ps-sum td.p { background: #faf6f0 !important; color: #5c4128; }
   .ps-sum thead th.m { color: #5a6b7d; border-bottom-color: #5a6b7d; background: #edf0f4 !important; } .ps-sum td.m { background: #f6f8fa !important; color: #3f4d5c; }
 }
 
@@ -776,3 +777,11 @@ h2 .badge { font-size: 12px; margin-left: 6px; }
 .ty-warn { color: #7a5600; background: #fff7e0; border: 1px solid #f1d58a; border-radius: 6px; padding: 6px 8px; margin: 6px 0 0; }
 .leave-break { color: #8a2f2f; margin-top: 2px; }
 @media print { .type-box { display: none !important; } }
+
+/* v1.45 임용전 경력 */
+.kind.P { background: #f4ece2; color: #5c4128; }
+.sum-card.p { --c: #7a5a3a; --bg: #f4ece2; --bd: #dfcdb8; }
+.cat-p, tr[data-cat="p"] { --cc: #7a5a3a; }
+.rows tr[data-cat="p"] td.c-no { box-shadow: inset 5px 0 0 var(--cc); }
+.rows tr[data-cat="p"] .c-memo input { border-left: 4px solid var(--cc); font-weight: 600; color: var(--cc); }
+@media (max-width: 700px) { .rows tr[data-cat="p"] { border-left: 6px solid var(--cc); } .rows tr[data-cat="p"] td.c-no { box-shadow: none !important; } }

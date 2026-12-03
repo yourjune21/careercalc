@@ -59,3 +59,17 @@ console.log(process.exitCode ? 'pdf_career tests FAILED' : 'pdf_career tests ok'
   if (PC.typeName('11호:육아휴직(첫째)') !== '육아휴직' || !PC.typeKnown('노조전임휴직') || PC.typeKnown('특수임무배치')) fail('typeName/typeKnown');
   if (!process.exitCode) console.log('OK 두 줄 임용구분·유형 판별');
 }
+
+// 20. 임용전 경력 → P 기록(근무처·직위)
+{
+  const pg = { items: [
+    it('20. 임용전 경력', 49, 500),
+    it('2015.03.01 ~ 2015.04.30', 58, 470, 120), it('목포옥암초등학교', 190, 470), it('국/공립학교', 290, 470), it('기간제교사', 360, 470), it('기간제교사', 430, 470), it('비공무원', 500, 470),
+    it('2012.03.01 ~ 2014.02.28', 58, 450, 120), it('해제초등학교', 190, 450), it('국/공립학교', 290, 450), it('교사', 360, 450), it('교사', 430, 450), it('공무원', 500, 450)
+  ] };
+  const q = PC.parsePages([pg]).records.filter(r => r.k === 'P');
+  if (!(q.length === 2 && q[0].d === '목포옥암초등학교' && q[0].t === '기간제교사' && q[1].t === '교사' && q[1].s === '2012-03-01')) fail('임용전 경력', JSON.stringify(q));
+  const c = PC.compute(q, '2026-12-03', require('../public/js/calc.js'));
+  if (!(c.pre.sum.years === 2 && c.pre.sum.months === 2)) fail('임용전 합계', JSON.stringify(c.pre.sum));
+  if (!process.exitCode) console.log('OK 임용전 경력');
+}

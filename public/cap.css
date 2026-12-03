@@ -93,6 +93,8 @@
 .cap .ps-empty { color: #777; }
 .cap .ps-foot { margin: 0; padding-top: 9px; border-top: 1px solid #cfdcda; font-size: 9.5px; color: #7a8a8a; display: flex; justify-content: space-between; }
 .cap .award { display: none; }
+.cap .ps-sum thead th.p { color: #7a5a3a; border-bottom-color: #7a5a3a; background: #f4ece2 !important; }
+.cap .ps-sum td.p { background: #faf6f0 !important; color: #5c4128; }
 .cap .ps-sum thead th.m { color: #5a6b7d; border-bottom-color: #5a6b7d; background: #edf0f4 !important; }
 .cap .ps-sum td.m { background: #f6f8fa !important; color: #3f4d5c; }
 .cap .ps-sum thead th.a { color: #2f4fb8; border-bottom-color: #2f4fb8; background: #eaeffc !important; }
@@ -129,3 +131,4 @@
 .cap .tiny .ps-sec { margin: 6px 0 3px; }
 .cap .opt-row { display:none }
 .cap .ps-aw td.n { max-width: 36mm; overflow: hidden; text-overflow: ellipsis; }
+.cap .type-box { display: none !important; }

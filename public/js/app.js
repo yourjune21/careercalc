@@ -713,11 +713,11 @@
       lines.push('경고) ' + (o.i + 1) + '번↔' + (o.j + 1) + '번 ' + CC.fmtSer(o.s) + '~' + CC.fmtSer(o.e) + ' (' + CC.fmtDur(o.dur) + ' 중복)');
     });
     if (p.doc && p.doc.recs && p.doc.recs.length) {
-      var c = docCompute(p, a, p.doc.recs), hasMil = p.doc.recs.some(function (r) { return r.k === 'M'; });
+      var c = docCompute(p, a, p.doc.recs), hasMil = p.doc.recs.some(function (r) { return r.k === 'M'; }), hasPre = p.doc.recs.some(function (r) { return r.k === 'P'; });
       lines.push('인사기록 PDF 기준 (기준일 ' + CC.fmtIso(effRef()) + ')');
       var who = [p.doc.name, p.doc.org, p.doc.pos].filter(Boolean).join(' · ');
       if (who) lines.push(who);
-      [['total', '총경력(체크한 줄 모두 포함)'], ['actual', '실재직 경력(휴직·군 경력 제외)'], ['buzang', '부장 경력'], ['research', '연구학교 경력'], ['violence', '학교폭력 예방기여 경력'], ['mil', '군 경력'], ['dispatch', '파견 경력'], ['leave', '휴직 경력'], ['pro', '전문직 경력']].filter(function (d) { return (d[0] !== 'pro' || c.pro.segs.length) && (d[0] !== 'mil' || hasMil); }).sort(function (x, y) { var o = getOrder(), cl = { total: 't', actual: 'a', buzang: 'b', research: 'r', violence: 'v', dispatch: 'd', pro: 'j', leave: 'l', mil: 'm' }; return o.indexOf(cl[x[0]]) - o.indexOf(cl[y[0]]); }).forEach(function (d) {
+      [['total', '총경력(체크한 줄 모두 포함)'], ['actual', '실재직 경력(휴직·군·임용전 경력 제외)'], ['buzang', '부장 경력'], ['research', '연구학교 경력'], ['violence', '학교폭력 예방기여 경력'], ['mil', '군 경력'], ['dispatch', '파견 경력'], ['leave', '휴직 경력'], ['pro', '전문직 경력'], ['pre', '임용전 경력']].filter(function (d) { return (d[0] !== 'pro' || c.pro.segs.length) && (d[0] !== 'mil' || hasMil) && (d[0] !== 'pre' || hasPre); }).sort(function (x, y) { var o = getOrder(), cl = { total: 't', actual: 'a', buzang: 'b', research: 'r', violence: 'v', dispatch: 'd', pro: 'j', leave: 'l', mil: 'm', pre: 'p' }; return o.indexOf(cl[x[0]]) - o.indexOf(cl[y[0]]); }).forEach(function (d) {
         lines.push(d[1] + ': ' + fmtTotal(c[d[0]].sum) + ' (인정 ' + (d[0] === 'violence' ? violenceRecog(c[d[0]].sum) : fmtRecog(c[d[0]].rec)) + ')');
       });
     }
@@ -763,6 +763,7 @@
       var c = docCompute(p, a, doc.recs);
       var items = [['총경력', c.total, 0, 't', ''], ['실재직', c.actual, 0, 'a', ''], ['부장', c.buzang, 0, 'b', 'buzang'], ['연구학교', c.research, 0, 'r', ''], ['학교폭력 예방기여', c.violence, 1, 'v', ''], ['파견', c.dispatch, 0, 'd', 'dispatch'], ['휴직', c.leave, 0, 'l', 'leave']];
       if (doc.recs.some(function (r) { return r.k === 'M'; })) items.push(['군 경력', c.mil, 0, 'm', 'mil']);
+      if (doc.recs.some(function (r) { return r.k === 'P'; })) items.push(['임용전', c.pre, 0, 'p', 'pre']);
       if (c.pro.segs.length) items.push(['전문직', c.pro, 0, 'j', 'pro']);
       items = sortBy(items, function (it) { return it[3]; });
       var ped = editedFromRows(p, a, doc.recs);
@@ -806,8 +807,10 @@
 
     var list = [];
     p.rows.forEach(function (r, i) { if (r.memo || r.start || r.end || r.sRaw || r.eRaw) list.push(i); });
-    var dense = ' ' + (list.length <= 8 ? 'sp' : list.length <= 11 ? 'md' : list.length <= 15 ? 'lg' : list.length <= 24 ? 'dense' : 'xd');
-    box.className = 'print-sheet' + (list.length > 11 || (doc && editedFromRows(p, a, doc.recs)) ? ' cmp' : '') + (list.length > 24 ? ' tiny' : '');
+    // 한 장에 맞추기: 줄 수에 PDF 요약·표창검정 표가 차지하는 몫을 더해 밀도를 정함
+    var nAw = box.querySelectorAll('.ps-aw tbody tr').length, wgt = list.length + (doc ? 2 : 0) + (nAw ? 2 + nAw * 2 : 0);
+    var dense = ' ' + (wgt <= 8 ? 'sp' : wgt <= 11 ? 'md' : wgt <= 15 ? 'lg' : wgt <= 24 ? 'dense' : 'xd');
+    box.className = 'print-sheet' + (wgt > 11 || (doc && editedFromRows(p, a, doc.recs)) ? ' cmp' : '') + (list.length > 24 ? ' tiny' : '');
     box.appendChild(sec('경력 내역 · ' + list.length + '건'));
     var body = h('tbody');
     list.forEach(function (i, n) {
@@ -1032,7 +1035,7 @@
   });
 
   /* ---------- 인사기록 PDF ---------- */
-  var KIND = { S: '재직', B: '재직·부장', D: '재직·파견', J: '재직·전문직', L: '휴직 등(차감)', V: '학교폭력', R: '연구학교', M: '군 복무', H: '첫 채용(중복·제외)' };
+  var KIND = { S: '재직', B: '재직·부장', D: '재직·파견', J: '재직·전문직', L: '휴직 등(차감)', V: '학교폭력', R: '연구학교', M: '군 복무', P: '임용전 경력', H: '첫 채용(중복·제외)' };
   var pdfMode = 'auto', pdfLib = null;
 
   function setDocMsg(t) { $('#docMsg').textContent = t || ''; }
@@ -1057,13 +1060,13 @@
   /* ---- 출력 순서 설정 (카드·요약표·결과 복사·한 장 인쇄 공통) ---- */
   /* ---- 기본 포함 설정: 육아휴직·군 경력을 입력창에서 처음부터 체크(산입)할지 ---- */
   var OPT_KEY = 'careerCalc.opts';
-  var OPT = { child: 0, mil: 0 };
-  try { var _o = JSON.parse(localStorage.getItem(OPT_KEY) || '{}') || {}; OPT.child = _o.child ? 1 : 0; OPT.mil = _o.mil ? 1 : 0; } catch (e) { /* noop */ }
+  var OPT = { child: 0, mil: 0, pre: 1 };
+  try { var _o = JSON.parse(localStorage.getItem(OPT_KEY) || '{}') || {}; OPT.child = _o.child ? 1 : 0; OPT.mil = _o.mil ? 1 : 0; OPT.pre = _o.pre === 0 ? 0 : 1; } catch (e) { /* noop */ }
   function saveOpt() { try { localStorage.setItem(OPT_KEY, JSON.stringify(OPT)); } catch (e) { /* noop */ } }
   function isChildLeaveMemo(memo) { var t = String(memo || '').split('·'); return t.length > 0 && t.every(function (x) { return /육아/.test(x); }); }
 
   var SORT_KEY = 'careerCalc.order';
-  var SORT_DEF = [['t', '총경력'], ['a', '실재직 경력'], ['b', '부장 경력'], ['r', '연구학교 경력'], ['v', '학교폭력 예방기여 경력'], ['d', '파견 경력'], ['j', '전문직 경력'], ['l', '휴직 경력'], ['m', '군 경력']];
+  var SORT_DEF = [['t', '총경력'], ['a', '실재직 경력'], ['b', '부장 경력'], ['r', '연구학교 경력'], ['v', '학교폭력 예방기여 경력'], ['d', '파견 경력'], ['j', '전문직 경력'], ['l', '휴직 경력'], ['m', '군 경력'], ['p', '임용전 경력']];
   function sortLabel(id) { for (var i = 0; i < SORT_DEF.length; i++) if (SORT_DEF[i][0] === id) return SORT_DEF[i][1]; return id; }
   function getOrder() {
     var ids = SORT_DEF.map(function (d) { return d[0]; }), out = [];
@@ -1078,7 +1081,7 @@
   /* 설정 창: 출력 순서(끌어서 변경) */
   (function () {
     var back = $('#setBack'), list = $('#ordList'), dragId = null;
-    var colors = { t: '#0f5c5c', a: '#2f4fb8', b: '#6a4fb0', r: '#c0508a', v: '#1f6fa8', d: '#c07a2a', j: '#3f7a2e', l: '#a64444', m: '#5a6b7d' };
+    var colors = { t: '#0f5c5c', a: '#2f4fb8', b: '#6a4fb0', r: '#c0508a', v: '#1f6fa8', d: '#c07a2a', j: '#3f7a2e', l: '#a64444', m: '#5a6b7d', p: '#7a5a3a' };
     function applyOrder(o) { setOrder(o); draw(); updateResults(); var pp = $('#printSheet'); if (pp && pp.children.length) { try { buildPrintSheet(); } catch (e) { /* noop */ } } }
     function move(id, to) { var o = getOrder(), i = o.indexOf(id); if (to < 0 || to >= o.length) return; o.splice(i, 1); o.splice(to, 0, id); applyOrder(o); }
     function draw() {
@@ -1112,10 +1115,11 @@
   })();
   /* 설정 창: 기본 포함 옵션 */
   (function () {
-    var c = $('#optChild'), m = $('#optMil');
-    c.checked = !!OPT.child; m.checked = !!OPT.mil;
+    var c = $('#optChild'), m = $('#optMil'), pr = $('#optPre');
+    c.checked = !!OPT.child; m.checked = !!OPT.mil; pr.checked = !!OPT.pre;
     function target(r) {
       if (r.memo === '군 경력') return c2(m.checked);
+      if (/^임용전/.test(r.memo || '')) return c2(pr.checked);
       if (isChildLeaveMemo(r.memo) && /육아/.test(r.memo)) return c2(c.checked);
       return null;
     }
@@ -1126,16 +1130,16 @@
       store.people.forEach(function (p) {
         (p.rows || []).forEach(function (r) { var t = target(r); if (t !== null && (r.off ? 1 : 0) !== t) { n++; who[p.id] = 1; } });
       });
-      if (n > 0 && !window.confirm('저장된 ' + Object.keys(who).length + '명의 ' + n + '개 줄(육아휴직·군 경력)의 포함 체크가 바뀝니다.\n직접 바꾼 체크도 덮어써집니다. 계속할까요?')) {
-        c.checked = !!OPT.child; m.checked = !!OPT.mil; return;
+      if (n > 0 && !window.confirm('저장된 ' + Object.keys(who).length + '명의 ' + n + '개 줄(육아휴직·군·임용전 경력)의 포함 체크가 바뀝니다.\n직접 바꾼 체크도 덮어써집니다. 계속할까요?')) {
+        c.checked = !!OPT.child; m.checked = !!OPT.mil; pr.checked = !!OPT.pre; return;
       }
-      OPT.child = c.checked ? 1 : 0; OPT.mil = m.checked ? 1 : 0; saveOpt();
+      OPT.child = c.checked ? 1 : 0; OPT.mil = m.checked ? 1 : 0; OPT.pre = pr.checked ? 1 : 0; saveOpt();
       store.people.forEach(function (p) {
         (p.rows || []).forEach(function (r) { var t = target(r); if (t !== null) r.off = t; });
       });
       renderRows(); updateResults(); scheduleSave();
     }
-    c.addEventListener('change', apply); m.addEventListener('change', apply);
+    c.addEventListener('change', apply); m.addEventListener('change', apply); pr.addEventListener('change', apply);
   })();
   var FOLD_KEY = 'careerCalc.docFold';
   function loadFold() { try { return JSON.parse(localStorage.getItem(FOLD_KEY) || '{}') || {}; } catch (e) { return {}; } }
@@ -1157,7 +1161,7 @@
     p.rows.forEach(function (r, i) {
       var x = a.rows[i], c = catOf(r.memo);
       if (x.kind === 'ok') all.push({ s: x.s, e: x.e });
-      if (c === 'l' || c === 'm') {
+      if (c === 'l' || c === 'm' || c === 'p') {
         var s = x.kind === 'ok' ? x.s : CC.isoToSer(r.start), e = x.kind === 'ok' ? x.e : (r.end ? CC.isoToSer(r.end) : ref);
         if (s != null && e != null && e >= s) { excl.push({ s: s, e: e }); hasEx = true; }
       }
@@ -1182,11 +1186,11 @@
     var base = buildRowsFromRecs(recs, groupRows);
     var rowsNow = p.rows.filter(function (r) { return r.memo || r.start || r.end; });
     if (sameRows(rowsNow, base)) return null;
-    var ref = CC.isoToSer(effRef()), cat = { b: [], d: [], j: [], l: [], m: [] }, all = [];
+    var ref = CC.isoToSer(effRef()), cat = { b: [], d: [], j: [], l: [], m: [], p: [] }, all = [];
     p.rows.forEach(function (r, i) {
       var x = a.rows[i], c = catOf(r.memo);
       if (x.kind === 'ok') { all.push({ s: x.s, e: x.e }); if (cat[c]) cat[c].push({ s: x.s, e: x.e }); }
-      else if (x.kind === 'off' && (c === 'l' || c === 'm')) {                     // 휴직 줄은 산입 안 해도 휴직 기간으로는 센다
+      else if (x.kind === 'off' && (c === 'l' || c === 'm' || c === 'p')) {                     // 휴직 줄은 산입 안 해도 휴직 기간으로는 센다
         var s = CC.isoToSer(r.start), e = r.end ? CC.isoToSer(r.end) : ref;
         if (s != null && e != null && e >= s) cat[c].push({ s: s, e: e });
       }
@@ -1195,7 +1199,7 @@
       var u = CC.union(segs, touch), sum = CC.sum(u.map(function (g) { return CC.diff(g.s, g.e); }));
       return { sum: sum, rec: CC.recognize(sum) };
     }
-    return { buzang: pack(cat.b, true), dispatch: pack(cat.d, true), pro: pack(cat.j, true), leave: pack(cat.l, true), mil: pack(cat.m, true) };
+    return { buzang: pack(cat.b, true), dispatch: pack(cat.d, true), pro: pack(cat.j, true), leave: pack(cat.l, true), mil: pack(cat.m, true), pre: pack(cat.p, true) };
   }
   var CAT_NAME = { S: '재직', H: '재직', B: '부장', D: '파견', J: '전문직', L: '휴직' };
   /** 인사기록 16.경력의 임용구분별 기간(중복 제외, 기준일까지). 처음 보는 유형은 ‘새 유형’ 표시 */
@@ -1265,18 +1269,19 @@
       if (p.doc.org) wb.appendChild(h('span', { class: 'who-org', text: p.doc.org }));
       if (p.doc.pos) wb.appendChild(h('span', { class: 'who-pos', text: p.doc.pos }));
     }
-    var mil = recs.filter(function (r) { return r.k === 'M'; });
+    var mil = recs.filter(function (r) { return r.k === 'M'; }), hasPre = recs.some(function (r) { return r.k === 'P'; });
     var ed = a ? editedFromRows(p, a, recs) : null;
     var tbody = h('tbody');
     [['total', '총계', 't', '체크한 줄 모두 (중복은 한 번)'],
-     ['actual', '실재직', 'a', '총계에서 휴직·군을 뺀 실제 근무'],
+     ['actual', '실재직', 'a', '총계에서 휴직·군·임용전을 뺀 실제 근무'],
      ['buzang', '부장', 'b', '부장교사·부장담임 보직 기간'],
      ['research', '연구학교', 'r', '12.가산점 ‘연구·시범학교’ 기간'],
      ['violence', '학교폭력 예방기여', 'v', '학교폭력예방및기여 가산점 기간'],
      ['mil', '군', 'm', '병역사항 복무 (총계 미포함, 체크 시 반영)'],
      ['dispatch', '파견', 'd', '파견·파견연장 (총계에 포함)'],
      ['leave', '휴직', 'l', '휴직·정직·직위해제 (총계에서 차감)'],
-     ['pro', '전문직', 'j', '장학사·교육연구사 등 (총계에 포함)']].filter(function (d) { return (d[0] !== 'pro' || c.pro.segs.length) && (d[0] !== 'mil' || mil.length); }).sort(function (x, y) { var o = getOrder(); return o.indexOf(x[2]) - o.indexOf(y[2]); }).forEach(function (d) {
+     ['pro', '전문직', 'j', '장학사·교육연구사 등 (총계에 포함)'],
+     ['pre', '임용전', 'p', '20.임용전 경력 (기간제 등, 체크 시 총계에 포함)']].filter(function (d) { return (d[0] !== 'pro' || c.pro.segs.length) && (d[0] !== 'mil' || mil.length) && (d[0] !== 'pre' || hasPre); }).sort(function (x, y) { var o = getOrder(); return o.indexOf(x[2]) - o.indexOf(y[2]); }).forEach(function (d) {
       var r = c[d[0]];
       var ul = h('ul');
       r.segs.forEach(function (g, i) { ul.appendChild(h('li', { text: CC.fmtSer(g.s) + '~' + CC.fmtSer(g.e) + ' (' + CC.fmtDur(r.durs[i]) + ')' })); });
@@ -1299,7 +1304,7 @@
     renderTypes(recs, c);
     $('#docNote').textContent = '기준일 ' + CC.fmtIso(effRef()) + '까지 계산 · 기준일을 바꾸면 자동으로 다시 계산됩니다 · 인정 경력은 15일 이상이면 1개월 올림' + (ed ? ' · 입력창을 수정해서 PDF 기록과 입력창 기준 값을 함께 표시합니다 (연구학교·학교폭력은 입력창에 없어 PDF 값만)' : '');
 
-    var order = { S: 0, H: 0, B: 0, D: 0, J: 0, M: 0, L: 1, R: 2, V: 2 };
+    var order = { S: 0, H: 0, B: 0, D: 0, J: 0, M: 0, L: 1, P: 1, R: 2, V: 2 };
     var idx = recs.map(function (r, i) { return i; }).sort(function (a, b) {
       var A = recs[a], B = recs[b];
       return order[A.k] - order[B.k] || (A.s < B.s ? 1 : A.s > B.s ? -1 : 0);
@@ -1331,7 +1336,7 @@
   var CAT_MEMO = { S: '재직', H: '재직', B: '부장', D: '파견', J: '전문직' };
   function catOf(memo) {
     var m = String(memo || '').trim();
-    return /^부장/.test(m) ? 'b' : /^파견/.test(m) ? 'd' : /^전문직/.test(m) ? 'j' : /휴직|정직|직위해제/.test(m) ? 'l' : /^군/.test(m) ? 'm' : /^재직/.test(m) ? 's' : '';
+    return /^부장/.test(m) ? 'b' : /^파견/.test(m) ? 'd' : /^전문직/.test(m) ? 'j' : /휴직|정직|직위해제/.test(m) ? 'l' : /^군/.test(m) ? 'm' : /^임용전/.test(m) ? 'p' : /^재직/.test(m) ? 's' : '';
   }
   /**
    * 기록(recs) → 입력창 행.
@@ -1387,6 +1392,11 @@
       var ms = [];
       recs.forEach(function (r) { if (r.k === 'M') { var g = toSeg(r); if (g) ms.push({ s: g.s, e: g.e }); } });
       CC.union(ms, true).forEach(function (g) { list.push({ memo: '군 경력', off: OPT.mil ? 0 : 1, dept: '', start: CC.serToIso(g.s), end: CC.serToIso(g.e), _s: g.s, _o: 5 }); });
+      // 임용전 경력: 기록마다 한 줄(근무처가 달라서), 기본은 설정에 따라 산입
+      recs.filter(function (r) { return r.k === 'P' && !r.x; }).forEach(function (r) {
+        var g = toSeg(r); if (!g) return;
+        list.push({ memo: ('임용전 경력' + (r.t ? '(' + r.t + ')' : '')).slice(0, ST.MEMO_MAX), off: OPT.pre ? 0 : 1, dept: r.d || '', start: CC.serToIso(g.s), end: CC.serToIso(g.e), _s: g.s, _o: 6 });
+      });
     }
     if (grouped) {
       var all = segsOf(['S', 'H', 'B', 'D', 'J']);
