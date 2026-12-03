@@ -1060,10 +1060,18 @@
   /* ---- 출력 순서 설정 (카드·요약표·결과 복사·한 장 인쇄 공통) ---- */
   /* ---- 기본 포함 설정: 육아휴직·군 경력을 입력창에서 처음부터 체크(산입)할지 ---- */
   var OPT_KEY = 'careerCalc.opts';
-  var OPT = { child: 0, mil: 0, pre: 1 };
-  try { var _o = JSON.parse(localStorage.getItem(OPT_KEY) || '{}') || {}; OPT.child = _o.child ? 1 : 0; OPT.mil = _o.mil ? 1 : 0; OPT.pre = _o.pre === 0 ? 0 : 1; } catch (e) { /* noop */ }
+  var OPT = { child: 0, mil: 0, pre: 1, uni: 1 };
+  try { var _o = JSON.parse(localStorage.getItem(OPT_KEY) || '{}') || {}; OPT.child = _o.child ? 1 : 0; OPT.mil = _o.mil ? 1 : 0; OPT.pre = _o.pre === 0 ? 0 : 1; OPT.uni = _o.uni === 0 ? 0 : 1; } catch (e) { /* noop */ }
   function saveOpt() { try { localStorage.setItem(OPT_KEY, JSON.stringify(OPT)); } catch (e) { /* noop */ } }
   function isChildLeaveMemo(memo) { var t = String(memo || '').split('·'); return t.length > 0 && t.every(function (x) { return /육아/.test(x); }); }
+  /** 설정으로 포함 여부를 정하는 휴직 종류: 육아휴직(OPT.child), 노조전임휴직(OPT.uni) */
+  function optLeaveKind(t) { return /육아/.test(t) ? 'child' : /노조/.test(t) ? 'uni' : ''; }
+  /** 휴직 줄(이름이 ‘·’로 이어질 수 있음)의 기본 포함 여부: null(설정 대상 아님) | true | false */
+  function leaveDefaultOn(memo, o) {
+    var t = String(memo || '').split('·').map(function (x) { return x.trim(); }).filter(Boolean);
+    if (!t.length || !t.every(optLeaveKind)) return null;
+    return t.every(function (x) { return !!o[optLeaveKind(x)]; });
+  }
 
   var SORT_KEY = 'careerCalc.order';
   var SORT_DEF = [['t', '총경력'], ['a', '실재직 경력'], ['b', '부장 경력'], ['r', '연구학교 경력'], ['v', '학교폭력 예방기여 경력'], ['d', '파견 경력'], ['j', '전문직 경력'], ['l', '휴직 경력'], ['m', '군 경력'], ['p', '임용전 경력']];
@@ -1115,12 +1123,13 @@
   })();
   /* 설정 창: 기본 포함 옵션 */
   (function () {
-    var c = $('#optChild'), m = $('#optMil'), pr = $('#optPre');
-    c.checked = !!OPT.child; m.checked = !!OPT.mil; pr.checked = !!OPT.pre;
+    var c = $('#optChild'), m = $('#optMil'), pr = $('#optPre'), un = $('#optUni');
+    c.checked = !!OPT.child; m.checked = !!OPT.mil; pr.checked = !!OPT.pre; un.checked = !!OPT.uni;
     function target(r) {
       if (r.memo === '군 경력') return c2(m.checked);
       if (/^임용전/.test(r.memo || '')) return c2(pr.checked);
-      if (isChildLeaveMemo(r.memo) && /육아/.test(r.memo)) return c2(c.checked);
+      var lo = leaveDefaultOn(r.memo, { child: c.checked, uni: un.checked });
+      if (lo !== null) return c2(lo);
       return null;
     }
     function c2(on) { return on ? 0 : 1; }
@@ -1130,16 +1139,16 @@
       store.people.forEach(function (p) {
         (p.rows || []).forEach(function (r) { var t = target(r); if (t !== null && (r.off ? 1 : 0) !== t) { n++; who[p.id] = 1; } });
       });
-      if (n > 0 && !window.confirm('저장된 ' + Object.keys(who).length + '명의 ' + n + '개 줄(육아휴직·군·임용전 경력)의 포함 체크가 바뀝니다.\n직접 바꾼 체크도 덮어써집니다. 계속할까요?')) {
-        c.checked = !!OPT.child; m.checked = !!OPT.mil; pr.checked = !!OPT.pre; return;
+      if (n > 0 && !window.confirm('저장된 ' + Object.keys(who).length + '명의 ' + n + '개 줄(육아휴직·노조전임휴직·군·임용전 경력)의 포함 체크가 바뀝니다.\n직접 바꾼 체크도 덮어써집니다. 계속할까요?')) {
+        c.checked = !!OPT.child; m.checked = !!OPT.mil; pr.checked = !!OPT.pre; un.checked = !!OPT.uni; return;
       }
-      OPT.child = c.checked ? 1 : 0; OPT.mil = m.checked ? 1 : 0; OPT.pre = pr.checked ? 1 : 0; saveOpt();
+      OPT.child = c.checked ? 1 : 0; OPT.mil = m.checked ? 1 : 0; OPT.pre = pr.checked ? 1 : 0; OPT.uni = un.checked ? 1 : 0; saveOpt();
       store.people.forEach(function (p) {
         (p.rows || []).forEach(function (r) { var t = target(r); if (t !== null) r.off = t; });
       });
       renderRows(); updateResults(); scheduleSave();
     }
-    c.addEventListener('change', apply); m.addEventListener('change', apply); pr.addEventListener('change', apply);
+    c.addEventListener('change', apply); m.addEventListener('change', apply); pr.addEventListener('change', apply); un.addEventListener('change', apply);
   })();
   var FOLD_KEY = 'careerCalc.docFold';
   function loadFold() { try { return JSON.parse(localStorage.getItem(FOLD_KEY) || '{}') || {}; } catch (e) { return {}; } }
@@ -1379,10 +1388,10 @@
         .forEach(function (r) { var t = (r.t || '').trim(); if (t && seen.indexOf(t) < 0) seen.push(t); });
       return seen.length ? seen.join('·') : '휴직';
     }
-    function leaveIsChild(g) {
+    function leaveOn(g) {                                         // 겹치는 휴직이 모두 설정에서 포함으로 정한 종류일 때만 체크
       var ts = use.filter(function (r) { return r.k === 'L'; })
-        .filter(function (r) { var q = toSeg(r); return q && q.s <= g.e && q.e >= g.s; }).map(function (r) { return (r.t || '').trim(); }).filter(Boolean);
-      return ts.length > 0 && ts.every(function (t) { return /육아/.test(t); });
+        .filter(function (r) { var q = toSeg(r); return q && q.s <= g.e && q.e >= g.s; }).map(function (r) { return (r.t || r.lab || '').trim(); }).filter(Boolean);
+      return ts.length > 0 && ts.every(function (t) { var k = optLeaveKind(t); return k && OPT[k]; });
     }
     function push(memo, g, open, ord, kinds, off) {
       rows.push({ memo: memo.slice(0, ST.MEMO_MAX), off: off ? 1 : 0, dept: deptFor(kinds, g), start: CC.serToIso(g.s), end: (open && g.e === ref) ? '' : CC.serToIso(g.e), _s: g.s, _o: ord });
@@ -1412,7 +1421,7 @@
       // 군 경력: 한 줄(맞닿은 기간 합침), 기본은 산입 안 함
       milRowsInto(rows);
       // 휴직·정직·직위해제: 기본은 산입 안 함(체크 해제) — 체크하면 그 기간이 경력에 더해짐
-      CC.union(plain(segsOf(['L'])), true).forEach(function (g) { push(leaveName(g), g, openAtRef(segsOf(['L'])), 4, ['L'], !(OPT.child && leaveIsChild(g))); });
+      CC.union(plain(segsOf(['L'])), true).forEach(function (g) { push(leaveName(g), g, openAtRef(segsOf(['L'])), 4, ['L'], !leaveOn(g)); });
       rows.sort(function (a, b) { return a._o - b._o || a._s - b._s; });
     } else {
       use.forEach(function (r) {
@@ -1424,7 +1433,7 @@
       milRowsInto(rows);
       use.forEach(function (r) {
         if (r.k !== 'L') return;
-        var g = toSeg(r); if (g) push(leaveName(g), g, g.open, 4, ['L'], !(OPT.child && leaveIsChild(g)));
+        var g = toSeg(r); if (g) push(leaveName(g), g, g.open, 4, ['L'], !leaveOn(g));
       });
       rows.sort(function (a, b) { return a._s - b._s || a._o - b._o; });
     }
