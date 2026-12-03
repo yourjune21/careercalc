@@ -763,3 +763,16 @@ h2 .badge { font-size: 12px; margin-left: 6px; }
 .pdf-err-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
 .pdf-err-list li { padding: 10px 12px; border: 1px solid #f2c4c4; background: #fdecec; border-radius: 8px; color: #5a1f1f; overflow-wrap: anywhere; }
 .pdf-err-list li b { display: block; margin-bottom: 2px; }
+
+/* v1.44.5 임용구분별 기간 · 새 유형 */
+.type-box { margin: 6px 0 4px; }
+.type-detail > summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.type-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+.type-table th, .type-table td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.type-table th { font-weight: 600; color: #666; font-size: 12px; }
+.type-table .ty-n, .type-table .ty-sum { white-space: nowrap; }
+.type-table tr.new td { background: #fff7e0; }
+.ty-new { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #e8a400; color: #fff; font-size: 11px; font-weight: 700; vertical-align: 1px; }
+.ty-warn { color: #7a5600; background: #fff7e0; border: 1px solid #f1d58a; border-radius: 6px; padding: 6px 8px; margin: 6px 0 0; }
+.leave-break { color: #8a2f2f; margin-top: 2px; }
+@media print { .type-box { display: none !important; } }

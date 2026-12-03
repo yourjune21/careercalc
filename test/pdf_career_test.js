@@ -47,3 +47,15 @@ console.log(process.exitCode ? 'pdf_career tests FAILED' : 'pdf_career tests ok'
   if (PC.splitTwoUp({ items: page.items, w: 595, h: 842 }).length !== 1) fail('세로 쪽은 나누지 않아야 함');
   if (!process.exitCode) console.log('OK 모아찍기(2쪽) 분리');
 }
+
+// 임용구분이 두 줄로 나뉜 휴직(‘11호:노조전임휴’ / ‘직’) 사이에 다른 칸 글자가 끼어도 휴직으로 분류
+{
+  const pg = { items: [
+    it('16. 경', 49, 500), it('력', 88, 500), it('기 간', 72, 490), it('임용구분', 154, 490), it('직 급(직위)', 240, 490), it('부', 344, 490), it('발', 471, 490),
+    it('2026.03.01 ~', 58, 470, 64), it('11호:노조전임휴', 136, 463), it('초등학교교사(교', 240, 463), it('2026.08.31', 64, 456, 53), it('직', 136, 449), it('사(초등))', 240, 449)
+  ] };
+  const q = PC.parsePages([pg]).records;
+  if (!(q.length === 1 && q[0].k === 'L')) fail('두 줄 임용구분 휴직', JSON.stringify(q));
+  if (PC.typeName('11호:육아휴직(첫째)') !== '육아휴직' || !PC.typeKnown('노조전임휴직') || PC.typeKnown('특수임무배치')) fail('typeName/typeKnown');
+  if (!process.exitCode) console.log('OK 두 줄 임용구분·유형 판별');
+}

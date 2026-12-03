@@ -151,10 +151,12 @@
       if (sp > 0 && sp < dept.length - 1) dept = dept.slice(sp + 1);     // '○○지원청 ○○초등학교' → '○○초등학교'
       var txt = r.texts.slice().sort(function (a, b) { return b.y - a.y || a.x - b.x; })
         .map(function (i) { return i.str; }).join(' ');
-      var t = norm(txt);
-      var k = (LEAVE.test(t) && !/복직/.test(t)) ? 'L'
+      var t = norm(txt), kn = norm(kind);
+      // 임용구분 칸 글자(kind)는 따로 이어 붙여서도 봄: ‘노조전임휴 / 직’처럼 두 줄로 나뉘면 행 전체 글자에서는 다른 칸 글자가 끼어 ‘휴직’이 안 보임
+      var isLeave = (LEAVE.test(kn) && !/복직/.test(kn)) || (LEAVE.test(t) && !/복직/.test(t));
+      var k = isLeave ? 'L'
         : (DISPATCH.test(t) && !BACK.test(t)) ? 'D'
-        : PRO.test(t) ? 'J'
+        : (PRO.test(t) || PRO.test(kn)) ? 'J'
         : (/부장/.test(t) ? 'B' : 'S');
       records.push({ k: k, s: r.s, e: r.e, x: 0, lab: txt.replace(/\s+/g, ' ').slice(0, 60), hire: HIRE.test(t), d: dept.slice(0, 30), t: kind.slice(0, 20) });
     });
@@ -212,6 +214,21 @@
     var ce = cand.e || INF;
     if (merged.some(function (m) { return m.s <= cand.s && m.e >= ce; })) { cand.k = 'H'; cand.x = 1; }
   }
+
+  /**
+   * 임용구분(인사기록 16.경력의 ‘임용구분’ 칸) → 유형 이름·분류·알려진 유형인지.
+   * 알려진 목록에 없는 유형은 known:false 로 돌려 화면에 ‘새 유형’으로 표시함.
+   */
+  var KNOWN_TYPES = [
+    /전보/, /전입/, /전출/, /전직/, /공채/, /채용/, /임용/, /승진/, /강임/, /보직/, /겸임/, /겸직/, /겸무/, /직무대리/,
+    /복직/, /복귀/, /파견/, /시보/, /정규/, /면직/, /퇴직/, /정년/, /호봉/, /교류/, /전임/, /기간제/,
+    /육아휴직/, /질병휴직/, /병역휴직/, /생사불명/, /법정의무/, /노조전임/, /유학휴직/, /고용휴직/, /간병휴직/, /가사휴직/, /동반휴직/,
+    /연수휴직/, /자율연수/, /학습연구년/, /불임|난임/, /입양/, /정직/, /직위해제/
+  ];
+  function typeName(t) {
+    return String(t || '').replace(/^\d+호\s*[:：]?\s*/, '').replace(/\((첫|둘|셋|넷|다섯)째\)$/, '').replace(/\s+/g, '').trim();
+  }
+  function typeKnown(t) { var n = typeName(t); return !n || KNOWN_TYPES.some(function (re) { return re.test(n); }); }
 
   /** pdf.js 문서 → pages */
   function readPages(pdf) {
@@ -286,5 +303,5 @@
     };
   }
 
-  return { parsePages: parsePages, readPages: readPages, splitTwoUp: splitTwoUp, compute: compute };
+  return { parsePages: parsePages, readPages: readPages, splitTwoUp: splitTwoUp, compute: compute, typeName: typeName, typeKnown: typeKnown };
 });

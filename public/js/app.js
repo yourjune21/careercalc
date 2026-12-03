@@ -1197,6 +1197,55 @@
     }
     return { buzang: pack(cat.b, true), dispatch: pack(cat.d, true), pro: pack(cat.j, true), leave: pack(cat.l, true), mil: pack(cat.m, true) };
   }
+  var CAT_NAME = { S: '재직', H: '재직', B: '부장', D: '파견', J: '전문직', L: '휴직' };
+  /** 인사기록 16.경력의 임용구분별 기간(중복 제외, 기준일까지). 처음 보는 유형은 ‘새 유형’ 표시 */
+  function typeGroups(recs) {
+    var ref = CC.isoToSer(effRef()), g = {}, order = [];
+    recs.forEach(function (r) {
+      if (!CAT_NAME[r.k] || r.x) return;
+      var name = PC.typeName(r.t) || (r.k === 'L' ? '휴직' : r.k === 'B' ? '부장' : '');
+      if (!name) return;
+      var s = CC.isoToSer(r.s), e = r.e ? CC.isoToSer(r.e) : ref;
+      if (s == null || s > ref) return;
+      if (e == null || e > ref) e = ref;
+      var key = r.k + '|' + name;
+      if (!g[key]) { g[key] = { name: name, k: r.k, segs: [], n: 0, known: PC.typeKnown(r.t) }; order.push(key); }
+      g[key].n++; g[key].segs.push({ s: s, e: e });
+    });
+    return order.map(function (k) {
+      var x = g[k], u = CC.union(x.segs, true);
+      x.sum = CC.sum(u.map(function (q) { return CC.diff(q.s, q.e); }));
+      x.days = u.reduce(function (n, q) { return n + q.e - q.s + 1; }, 0);
+      return x;
+    });
+  }
+  function leaveBreak(recs) {
+    var l = typeGroups(recs).filter(function (x) { return x.k === 'L'; });
+    if (!l.length) return null;
+    return h('div', { class: 'leave-break small' }, l.map(function (x) { return x.name + ' ' + fmtTotal(x.sum).replace(/^0년 /, ''); }).join(' · '));
+  }
+  function renderTypes(recs, c) {
+    var box = $('#typeBox'); if (!box) return;
+    var list = typeGroups(recs);
+    box.textContent = ''; box.hidden = !list.length;
+    if (!list.length) return;
+    var rank = { L: 0, B: 1, D: 2, J: 3, S: 4, H: 4 };
+    list.sort(function (a, b) { return (a.known - b.known) || rank[a.k] - rank[b.k] || b.days - a.days; });
+    var news = list.filter(function (x) { return !x.known; });
+    var tb = h('tbody');
+    list.forEach(function (x) {
+      tb.appendChild(h('tr', { class: x.known ? null : 'new' },
+        h('td', null, h('span', { class: 'kind ' + x.k, text: CAT_NAME[x.k] })),
+        h('td', { class: 'ty-name' }, x.name, x.known ? null : h('span', { class: 'ty-new', text: '새 유형' })),
+        h('td', { class: 'ty-n', text: x.n + '건' }),
+        h('td', { class: 'ty-sum', text: fmtTotal(x.sum) })));
+    });
+    box.appendChild(h('details', { class: 'type-detail', open: news.length ? true : null },
+      h('summary', null, '임용구분별 기간 (' + list.length + '종)', news.length ? h('span', { class: 'ty-new', text: '새 유형 ' + news.length + '종' }) : null),
+      news.length ? h('p', { class: 'small ty-warn', text: '처음 보는 임용구분이 있습니다. 분류(재직·휴직 등)가 맞는지 확인하고, 틀리면 아래 ‘인식된 기록 보기’에서 체크를 끄거나 입력창에서 고쳐 주세요. 제보해 주시면 다음 버전에 반영하겠습니다.' }) : null,
+      h('div', { class: 'table-wrap' }, h('table', { class: 'type-table' },
+        h('thead', null, h('tr', null, h('th', { text: '분류' }), h('th', { text: '임용구분' }), h('th', { text: '건수' }), h('th', { text: '기록 기간 (중복 제외)' }))), tb))));
+  }
   function renderDoc(p, a) {
     applyFold(p);
     var recs = p.doc && p.doc.recs && p.doc.recs.length ? p.doc.recs : null;
@@ -1242,11 +1291,12 @@
           d[0] === 'violence'
             ? h('div', { class: 'sum-rec' }, h('b', { text: violenceRecog(r.sum) }))
             : h('div', { class: 'sum-rec' }, h('b', { text: fmtRecog(r.rec) }))),
-        h('td', { class: 'sum-note' }, h('div', { text: d[3] }),
+        h('td', { class: 'sum-note' }, h('div', { text: d[3] }), d[0] === 'leave' ? leaveBreak(recs) : null,
           r.segs.length ? h('details', { class: 'sum-seg' }, h('summary', { text: '기간 ' + r.segs.length + '구간 보기' }), ul) : h('div', { class: 'sum-seg', text: '해당 기록 없음' }))));
     });
     grid.appendChild(h('table', { class: 'sum-table' },
       h('thead', null, h('tr', null, h('th', { text: '항목' }), h('th', { text: '경력' }), h('th', { text: '인정 경력' }), h('th', { text: '기준 · 기간' }))), tbody));
+    renderTypes(recs, c);
     $('#docNote').textContent = '기준일 ' + CC.fmtIso(effRef()) + '까지 계산 · 기준일을 바꾸면 자동으로 다시 계산됩니다 · 인정 경력은 15일 이상이면 1개월 올림' + (ed ? ' · 입력창을 수정해서 PDF 기록과 입력창 기준 값을 함께 표시합니다 (연구학교·학교폭력은 입력창에 없어 PDF 값만)' : '');
 
     var order = { S: 0, H: 0, B: 0, D: 0, J: 0, M: 0, L: 1, R: 2, V: 2 };
