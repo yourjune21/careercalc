@@ -785,3 +785,16 @@ h2 .badge { font-size: 12px; margin-left: 6px; }
 .rows tr[data-cat="p"] td.c-no { box-shadow: inset 5px 0 0 var(--cc); }
 .rows tr[data-cat="p"] .c-memo input { border-left: 4px solid var(--cc); font-weight: 600; color: var(--cc); }
 @media (max-width: 700px) { .rows tr[data-cat="p"] { border-left: 6px solid var(--cc); } .rows tr[data-cat="p"] td.c-no { box-shadow: none !important; } }
+
+/* v1.45.2 설정: 총경력 기본 포함 */
+.opt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0 6px; }
+.opt-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; transition: border-color .15s, background .15s; min-width: 0; }
+.opt-card:hover { border-color: var(--accent); }
+.opt-card input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--accent); }
+.opt-card .opt-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.opt-card .opt-txt b { font-size: 15px; }
+.opt-card .opt-txt small { color: #888; font-size: 12px; }
+.opt-card:has(input:checked) { border-color: var(--accent); background: #e9f4f2; }
+.opt-card:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.opt-foot { margin-top: 2px; }
+@media (max-width: 360px) { .opt-grid { grid-template-columns: 1fr; } }
