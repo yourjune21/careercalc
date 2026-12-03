@@ -1412,19 +1412,23 @@
   /** 한 파일 처리 → Promise<'ok'|'cancel'|'fail'> */
   function importPdf(file, asNew, quiet) {
     if (!file) return Promise.resolve('fail');
-    if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') { if (!quiet) toast('PDF 파일을 선택해 주세요.'); return Promise.resolve('fail'); }
-    if (file.size > 25 * 1024 * 1024) { if (!quiet) toast('파일이 너무 큽니다. (25MB 이하)'); return Promise.resolve('fail'); }
+    function fail(msg, detail) { pdfErrs.push({ name: file.name, msg: msg, detail: detail || '' }); setDocMsg(msg); return 'fail'; }
+    if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return Promise.resolve(fail('PDF 파일이 아닙니다. 인사기록카드를 PDF로 저장해 올려 주세요.'));
+    if (file.size > 25 * 1024 * 1024) return Promise.resolve(fail('파일이 너무 큽니다. 25MB 이하의 PDF만 읽을 수 있습니다.'));
+    if (!file.size) return Promise.resolve(fail('빈 파일입니다(0바이트). 파일을 다시 저장해 올려 주세요.'));
     // PDF의 이름으로 사람을 정한다: 같은 이름이 있으면 그 사람, 없으면 새 사람(다른 사람의 데이터는 건드리지 않음)
     var target = null, force = false;
     setDocMsg('PDF를 읽는 중…');
-    return Promise.all([loadPdfLib(), file.arrayBuffer()]).then(function (a) {
+    return Promise.all([loadPdfLib().catch(function (e) { var x = new Error('lib'); x.cause = e; throw x; }), file.arrayBuffer()]).then(function (a) {
       return a[0].getDocument({ data: new Uint8Array(a[1]) }).promise;
     }).then(function (pdf) {
       if (pdf.numPages > 100) throw new Error('pages');
       return PC.readPages(pdf);
     }).then(function (pages) {
+      var nText = pages.reduce(function (n, pg) { return n + pg.items.filter(function (i) { return String(i.str).trim(); }).length; }, 0);
+      if (nText < 5) throw new Error('noText');
       var res = PC.parsePages(pages);
-      if (!res.records.length) throw new Error('empty');
+      if (!res.records.length) throw new Error(res.warnings.length && !res.name ? 'notCard' : 'empty');
       var pn = (res.name || '').slice(0, ST.NAME_MAX);
       var same = pn ? store.people.filter(function (p) { return p.name === pn || (p.doc && p.doc.name === pn); })[0] : null;
       if (same && same.doc && same.doc.recs && same.doc.recs.length) {
@@ -1434,7 +1438,7 @@
         target = same;
       }
       if (!target) {
-        if (store.people.length >= MAX_PEOPLE) { toast('최대 ' + MAX_PEOPLE + '명까지 저장할 수 있습니다.'); setDocMsg(''); return 'fail'; }
+        if (store.people.length >= MAX_PEOPLE) return fail('보관함이 가득 찼습니다(최대 ' + MAX_PEOPLE + '명). 필요 없는 사람을 지운 뒤 다시 올려 주세요.');
         var nm = (pn || 'PDF 인사기록');
         target = { id: ST.nextId(store.people), name: uniqueName(nm), rows: blankRows(START_ROWS) };
         store.people.push(target);
@@ -1444,36 +1448,56 @@
       applyDoc(res, target, force);
       return 'ok';
     }).catch(function (err) {
-      var n = err && err.name;
-      var msg = (n === 'PasswordException' ? '암호가 걸린 PDF는 읽을 수 없습니다.'
-        : (err && err.message === 'empty') ? '경력 표를 찾지 못했습니다. 인사카드(개인인사기록) PDF가 맞는지, 스캔 이미지가 아닌 PDF인지 확인해 주세요.'
-        : (err && err.message === 'pages') ? '쪽수가 너무 많습니다. 인사카드 PDF만 올려 주세요.'
-        : 'PDF를 읽지 못했습니다. 다른 파일이거나 손상된 파일일 수 있습니다.');
-      setDocMsg(msg);
-      if (!quiet) toast(msg);                                   // 화면 아래쪽 안내를 못 보고 ‘반응 없음’으로 느끼지 않게
-      return 'fail';
+      var n = err && err.name, m = err && err.message;
+      var msg = n === 'PasswordException' ? '암호가 걸린 PDF는 읽을 수 없습니다. 암호를 푼 PDF로 다시 저장해 올려 주세요.'
+        : n === 'InvalidPDFException' || n === 'MissingPDFException' ? 'PDF 형식이 올바르지 않거나 손상된 파일입니다. 인사기록카드를 다시 PDF로 저장해 올려 주세요.'
+        : m === 'lib' ? 'PDF 읽기 도구를 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침(F5)한 뒤 다시 시도해 주세요. 계속되면 최신 크롬·엣지 브라우저를 사용해 주세요.'
+        : m === 'noText' ? 'PDF에 글자 정보가 없습니다(스캔·사진 PDF). 인사기록카드를 출력 화면에서 ‘PDF로 저장’한 파일을 올려 주세요.'
+        : m === 'notCard' ? '인사기록카드가 아닌 것 같습니다. ‘개인인사기록 인사카드’(전체) PDF를 올려 주세요.'
+        : m === 'empty' ? '‘16. 경력’ 표에서 경력 기간을 찾지 못했습니다. 인사카드 전체가 포함된 PDF인지 확인해 주세요.'
+        : m === 'pages' ? '쪽수가 너무 많습니다(100쪽 초과). 인사카드 PDF만 올려 주세요.'
+        : 'PDF를 처리하는 중 오류가 났습니다. 다른 파일이거나 손상된 파일일 수 있습니다.';
+      var detail = (m === 'lib' && err.cause) ? String(err.cause && (err.cause.message || err.cause)) : (/^(noText|notCard|empty|pages)$/.test(m || '') ? '' : [n, m].filter(Boolean).join(': '));
+      return fail(msg, detail);
     });
   }
 
   /** 여러 파일: 한 파일씩 차례로 각각 사람으로 분리해 입력 */
-  var importing = false;
+  var importing = false, pdfErrs = [];
+  /** PDF 처리 실패 안내창: 파일별 원인과 해결 방법 (닫을 때까지 유지) */
+  function showPdfErrors(errs, total) {
+    var back = $('#pdfErrBack'), list = $('#pdfErrList');
+    $('#pdfErrSum').textContent = total > 1 ? 'PDF ' + total + '개 중 ' + errs.length + '개를 처리하지 못했습니다.' : '';
+    list.textContent = '';
+    errs.forEach(function (e) {
+      list.appendChild(h('li', {}, h('b', { text: e.name }), h('div', { text: e.msg }),
+        e.detail ? h('div', { class: 'muted small', text: '오류 내용: ' + e.detail }) : null));
+    });
+    back.hidden = false; $('#pdfErrOk').focus();
+  }
   function importPdfs(files, asNew) {
     var list = Array.prototype.slice.call(files || []).filter(Boolean);
     if (!list.length) return;
     if (importing) { toast('PDF를 읽는 중입니다. 잠시 후 다시 시도해 주세요.'); return; }
-    if (list.length === 1) { importing = true; importPdf(list[0], asNew).then(function () { importing = false; }); return; }
+    pdfErrs = [];
+    function done() { importing = false; if (pdfErrs.length) showPdfErrors(pdfErrs, list.length); }
+    if (list.length === 1) {
+      importing = true;
+      importPdf(list[0], asNew).catch(function (e) { pdfErrs.push({ name: list[0].name, msg: 'PDF를 처리하는 중 오류가 났습니다.', detail: String(e && e.message || e) }); }).then(done);
+      return;
+    }
     importing = true;
     var ok = 0, cancel = 0, bad = [], i = 0;
     function next() {
       if (i >= list.length) {
-        importing = false;
+        done();
         var m = 'PDF ' + list.length + '개 중 ' + ok + '명을 각각 입력했습니다.' + (cancel ? ' (건너뜀 ' + cancel + '개)' : '') + (bad.length ? ' 읽지 못한 파일: ' + bad.join(', ') : '');
         setDocMsg(m); toast(m);
         return;
       }
       var f = list[i++];
       setDocMsg('PDF ' + i + '/' + list.length + ' 읽는 중… (' + f.name + ')');
-      importPdf(f, asNew, true).then(function (r) {
+      importPdf(f, asNew, true).catch(function (e) { pdfErrs.push({ name: f.name, msg: 'PDF를 처리하는 중 오류가 났습니다.', detail: String(e && e.message || e) }); return 'fail'; }).then(function (r) {
         if (r === 'ok') ok++; else if (r === 'cancel') cancel++; else bad.push(f.name);
         next();
       });
@@ -1579,6 +1603,14 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { el.hidden = true; }, 2600);
   }
+
+  (function () {
+    var back = $('#pdfErrBack');
+    function close() { back.hidden = true; }
+    $('#pdfErrOk').addEventListener('click', close); $('#pdfErrClose').addEventListener('click', close);
+    back.addEventListener('click', function (e) { if (e.target === back) close(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !back.hidden) close(); });
+  })();
 
   /* ---------- 시작 ---------- */
   if (boot.notice) showBanner(boot.notice);

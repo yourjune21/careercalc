@@ -20,6 +20,15 @@
     <div class="set-foot"><span class="muted small" id="multiCount"></span> <button type="button" class="btn" id="multiPdf" disabled>PDF 저장</button> <button type="button" class="btn" id="multiJpg" disabled>JPG 저장</button> <button type="button" class="btn btn-print" id="multiGo" disabled>출력</button></div>
   </section>
 </div>
+<div class="set-back" id="pdfErrBack" hidden>
+  <section class="set-modal pdf-err" role="alertdialog" aria-modal="true" aria-labelledby="pdfErrTitle" aria-describedby="pdfErrList">
+    <div class="set-head"><h2 id="pdfErrTitle">⚠ PDF를 처리하지 못했습니다</h2><button type="button" class="btn ghost" id="pdfErrClose" aria-label="닫기">닫기</button></div>
+    <p class="pdf-err-sum" id="pdfErrSum"></p>
+    <ul class="pdf-err-list" id="pdfErrList"></ul>
+    <p class="muted small">계속 안 되면 화면 아래 제보 메일로 알려 주세요(오류 내용을 함께 적어 주시면 빨리 고칠 수 있습니다). PDF 파일에는 개인정보가 있으니 보내기 전에 확인해 주세요.</p>
+    <div class="set-foot"><button type="button" class="btn primary" id="pdfErrOk">확인</button></div>
+  </section>
+</div>
 <div class="set-back" id="setBack" hidden>
   <section class="set-modal" role="dialog" aria-modal="true" aria-labelledby="setTitle">
     <div class="set-head"><h2 id="setTitle">설정</h2><button type="button" class="btn ghost" id="setClose" aria-label="닫기">닫기</button></div>

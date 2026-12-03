@@ -755,3 +755,11 @@ h2 .badge { font-size: 12px; margin-left: 6px; }
   .award-help { font-size: 13px; overflow-wrap: anywhere; }
   .award-title .muted { display: block; margin-top: 2px; font-weight: 500; }
 }
+
+/* v1.44.4 PDF 오류 안내창 */
+.pdf-err .set-head h2 { color: #b3261e; }
+.pdf-err-sum:empty { display: none; }
+.pdf-err-sum { font-weight: 600; margin: 0 0 6px; }
+.pdf-err-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
+.pdf-err-list li { padding: 10px 12px; border: 1px solid #f2c4c4; background: #fdecec; border-radius: 8px; color: #5a1f1f; overflow-wrap: anywhere; }
+.pdf-err-list li b { display: block; margin-bottom: 2px; }
