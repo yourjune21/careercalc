@@ -1445,10 +1445,12 @@
       return 'ok';
     }).catch(function (err) {
       var n = err && err.name;
-      setDocMsg(n === 'PasswordException' ? '암호가 걸린 PDF는 읽을 수 없습니다.'
+      var msg = (n === 'PasswordException' ? '암호가 걸린 PDF는 읽을 수 없습니다.'
         : (err && err.message === 'empty') ? '경력 표를 찾지 못했습니다. 인사카드(개인인사기록) PDF가 맞는지, 스캔 이미지가 아닌 PDF인지 확인해 주세요.'
         : (err && err.message === 'pages') ? '쪽수가 너무 많습니다. 인사카드 PDF만 올려 주세요.'
         : 'PDF를 읽지 못했습니다. 다른 파일이거나 손상된 파일일 수 있습니다.');
+      setDocMsg(msg);
+      if (!quiet) toast(msg);                                   // 화면 아래쪽 안내를 못 보고 ‘반응 없음’으로 느끼지 않게
       return 'fail';
     });
   }

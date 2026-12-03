@@ -217,16 +217,36 @@
   function readPages(pdf) {
     var out = [], n = pdf.numPages, p = Promise.resolve();
     for (var i = 1; i <= n; i++) (function (no) {
-      p = p.then(function () { return pdf.getPage(no); }).then(function (page) { return page.getTextContent(); })
-        .then(function (tc) {
-          out.push({
-            items: tc.items.filter(function (it) { return typeof it.str === 'string'; }).map(function (it) {
-              return { str: it.str, x: it.transform[4], y: it.transform[5], w: it.width };
-            })
-          });
+      var vw = 0, vh = 0;
+      p = p.then(function () { return pdf.getPage(no); }).then(function (page) {
+        var vb = page.view || [0, 0, 0, 0];                       // 회전 전 PDF 좌표계의 쪽 크기
+        vw = vb[2] - vb[0]; vh = vb[3] - vb[1];
+        return page.getTextContent();
+      }).then(function (tc) {
+        var items = tc.items.filter(function (it) { return typeof it.str === 'string'; }).map(function (it) {
+          return { str: it.str, x: it.transform[4], y: it.transform[5], w: it.width };
         });
+        splitTwoUp({ items: items, w: vw, h: vh }).forEach(function (pg) { out.push(pg); });
+      });
     })(i);
     return p.then(function () { return out; });
+  }
+
+  /**
+   * ‘모아찍기(2쪽)’로 A4 가로 한 장에 두 쪽이 나란히 찍힌 PDF를 왼쪽·오른쪽 두 쪽으로 나눔.
+   * 같은 높이의 글자가 두 쪽에 걸쳐 한 줄로 묶이면 ‘16. 경력’ 같은 제목을 못 찾기 때문.
+   * 나눈 뒤에는 세로 A4(높이 842) 크기로 좌표를 키워 기존 칸 위치 기준이 그대로 맞게 함.
+   */
+  function splitTwoUp(pg) {
+    var W = pg.w, H = pg.h, items = pg.items;
+    if (!(W > H * 1.2) || !items.length) return [{ items: items }];
+    var mid = W / 2, L = [], R = [];
+    items.forEach(function (it) { (it.x < mid ? L : R).push(it); });
+    var has = function (a) { return a.some(function (it) { return String(it.str).trim(); }); };
+    if (!has(L) || !has(R)) return [{ items: items }];
+    var s = 842 / H;
+    function norm(a, off) { return a.map(function (it) { return { str: it.str, x: (it.x - off) * s, y: it.y * s, w: (it.w || 0) * s }; }); }
+    return [{ items: norm(L, 0) }, { items: norm(R, mid) }];
   }
 
   /**
@@ -266,5 +286,5 @@
     };
   }
 
-  return { parsePages: parsePages, readPages: readPages, compute: compute };
+  return { parsePages: parsePages, readPages: readPages, splitTwoUp: splitTwoUp, compute: compute };
 });

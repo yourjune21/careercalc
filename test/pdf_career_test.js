@@ -33,3 +33,17 @@ if (f(c.violence) !== '1y0m0d/1y0m') fail('violence', f(c.violence));
 const r2 = r.records.map(x => Object.assign({}, x, { x: x.k === 'L' ? 1 : 0 }));
 if (f(PC.compute(r2, '2025-03-31', CC).total) !== '5y1m0d/5y1m') fail('leave off', f(PC.compute(r2, '2025-03-31', CC).total));
 console.log(process.exitCode ? 'pdf_career tests FAILED' : 'pdf_career tests ok');
+
+// 모아찍기(2쪽): 위 세로 쪽을 0.707배로 줄여 가로 A4(841×595) 오른쪽 절반에 두고, 왼쪽 절반에는 같은 높이에 다른 글자를 둠
+{
+  const s = 595 / 842, W = 841;
+  const right = page.items.map(i => ({ str: i.str, x: W / 2 + i.x * s, y: i.y * s, w: i.w * s }));
+  const left = page.items.map(i => ({ str: '앞쪽 내용', x: i.x * s, y: i.y * s, w: 30 }));
+  const split = PC.splitTwoUp({ items: left.concat(right), w: W, h: 595 });
+  if (split.length !== 2) fail('2쪽 나누기', split.length);
+  const r2 = PC.parsePages(split);
+  const key = x => x.records.map(q => q.k + q.s + (q.e || '')).sort().join(',');
+  if (key(r2) !== key(r)) fail('모아찍기 결과가 세로 쪽과 다름', key(r2), key(r));
+  if (PC.splitTwoUp({ items: page.items, w: 595, h: 842 }).length !== 1) fail('세로 쪽은 나누지 않아야 함');
+  if (!process.exitCode) console.log('OK 모아찍기(2쪽) 분리');
+}
